@@ -1,0 +1,62 @@
+:root {
+  font: 14px "Segoe UI", sans-serif;
+  color: #e7edff;
+  background: #171725;
+  color-scheme: dark;
+}
+* { box-sizing: border-box }
+[hidden], .sprites { display: none !important }
+body { margin: 0; overflow: hidden; user-select: none }
+svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+button {
+  app-region: no-drag;
+  display: inline-flex; gap: 9px; align-items: center; justify-content: center;
+  color: #c2cde7; font: inherit; background: transparent;
+  border: none; border-radius: 7px; padding: 0; width: 34px; height: 32px;
+}
+button:enabled:hover, button.active { background: #28334f; color: white; cursor: pointer }
+button:enabled:active { background: #36476a }
+button:disabled { color: #4b536b }
+button:focus-visible { outline: 2px solid #86afff; outline-offset: -2px }
+header {
+  app-region: drag; display: flex; gap: 18px; align-items: center;
+  height: 48px; background: #101321;
+  padding: 0 calc(100vw - env(titlebar-area-width, 100vw) + 16px) 0 14px;
+  border-bottom: 1px solid #242b40;
+}
+nav { display: flex; gap: 2px }
+.brand { width: auto; padding: 0 6px; color: #edf2ff; font-weight: 650; letter-spacing: .15px }
+.brand b { font-weight: 400; color: #adbbd7 }
+.brand svg { width: 24px; height: 24px; stroke: none }
+.address {
+  background: #1c2236; width: clamp(200px, 30vw, 460px); padding: 0 12px;
+  color: #abbad9; height: 30px; border: 1px solid #2c354e;
+  margin: 0 auto; justify-content: space-between; font-size: 13px;
+}
+.address svg { width: 15px; height: 15px; color: #93a4c9 }
+.address .lock { color: #92b3ff }
+.address:disabled { color: #8793af }
+.address:disabled svg { visibility: hidden }
+#progress { position: absolute; top: 46px; height: 2px; width: 32%; background: linear-gradient(90deg, transparent, #8cb4ff, transparent); animation: progress 1.35s infinite linear }
+@keyframes progress { from { transform: translateX(-100%) } to { transform: translateX(315%) } }
+#findbar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; height: 48px; padding: 0 16px; background: #1c2236; color: #b7c8ed }
+input { font: inherit; width: 280px; border: 1px solid #38496b; color: white; border-radius: 6px; background: #101321; padding: 5px 10px }
+input:focus { outline: 1px solid #8daeff }
+output { min-width: 54px; text-align: center; font-variant-numeric: tabular-nums }
+main { height: calc(100vh - 48px); display: grid; place-items: center; text-align: center }
+#loading { color: #adbde1; font-size: 15px }
+.spinner { width: 30px; height: 30px; margin: 0 auto 18px; border-radius: 50%; border: 3px solid #303a58; border-top-color: #93b4ff; animation: spin .9s infinite linear }
+@keyframes spin { to { transform: rotate(360deg) } }
+.offline { color: #89aeff; width: 96px; height: 96px }
+h1 { margin: 22px 0 12px; font-size: 28px; font-weight: 600 }
+p { color: #b0bcd7; line-height: 1.6; max-width: 440px; font-size: 16px; margin: auto }
+.buttons { margin: 28px auto; display: flex; gap: 12px; justify-content: center }
+.buttons button { border: 1px solid #45516c; width: auto; font-weight: 600; height: 40px; padding: 0 17px }
+.buttons button:first-child { background: #91b3ff; border: 0; color: #0e1b34 }
+.buttons button:first-child:hover { background: #b1caff }
+code { color: #8d9ab9; user-select: text }
+@media (max-width: 980px) {
+  .brand span { display: none }
+  header { gap: 6px; padding-left: 6px }
+}
+@media (prefers-reduced-motion: reduce) { .spinner, #progress { animation: none } }

@@ -5,6 +5,7 @@
 const { app, BrowserWindow, dialog, shell } = require('electron');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { createServer } = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
@@ -53,7 +54,9 @@ function controls(action) {
       return shown.some(e => /^(Undetected|Не обнаружено)$/i.test(e.innerText?.trim())) &&
         shown.some(e => /^(Detection|Обнаружение)$/i.test(e.innerText?.trim()));
     default: {
-      const link = shown.find(e => e.matches('a') && new URL(e.href, location.href).pathname === action);
+      const link = shown.find(e => e.matches('a[href]') &&
+        (new URL(e.href, location.href).pathname === action ||
+          (action === '/gui/sign-in' && e.getAttribute('href') === '/sign-in')));
       if (!link) return false;
       link.click();
       return true;
@@ -76,8 +79,12 @@ async function run() {
   const { win, view, site } = await start('smoke');
   const ui = code => win.webContents.executeJavaScript(code);
   const cmd = action => ui('desktop.command(' + JSON.stringify(action) + ')');
-  const inspect = action => site.executeJavaScript('(' + controls + ')(' + JSON.stringify(action) + ')');
-  const click = async pathname => assert.equal(await inspect(pathname), true, pathname);
+  const inspect = action => site.executeJavaScript(
+    '(' + controls + ')(' + JSON.stringify(action) + ')', action.startsWith('/'));
+  const click = async pathname => {
+    await delay(450); // Let the site's asynchronous history updates settle.
+    assert.equal(await inspect(pathname), true, pathname);
+  };
   const tab = name => check('rendered ' + name, () =>
     site.getURL() === pages[name] && view.getVisible() && inspect(name));
 
@@ -85,19 +92,29 @@ async function run() {
   assert.ok(await site.executeJavaScript(
     'typeof require === "undefined" && typeof process === "undefined" && typeof desktop === "undefined"'
   ));
-  const image = await site.capturePage();
-  assert.ok(!image.isEmpty() && image.toPNG().length > 5000);
+  await check('compositor painted the site', async () => {
+    try {
+      const image = await site.capturePage();
+      return !image.isEmpty() && image.toPNG().length > 5000;
+    } catch (error) {
+      if (error.message !== 'UnknownVizError') throw error;
+      return false; // The document may be ready before the first compositor frame.
+    }
+  });
   console.log('PASS visible content, no Node or desktop bridge');
   for (const name of ['url', 'search', 'file']) {
     await click(new URL(pages[name]).pathname);
     await tab(name);
   }
   await click('/gui/sign-in');
-  await check('sign-in form without credentials', () => inspect('login'));
+  await check('sign-in form without credentials', () => site.getURL().endsWith('/gui/sign-in') && inspect('login'));
+  await delay(600);
   await cmd('back');
   await tab('file');
+  await delay(600);
   await cmd('forward');
-  await check('forward to sign-in form', () => inspect('login'));
+  await check('forward to sign-in form', () => site.getURL().endsWith('/gui/sign-in') && inspect('login'));
+  await delay(600);
   await cmd('back');
   await tab('file');
   await cmd('find');
@@ -133,15 +150,21 @@ async function run() {
     fs.copyFileSync(pdf, 'dist/smoke.pdf');
     fs.writeFileSync('dist/report.png', (await site.capturePage()).toPNG());
   }
-  site.session.enableNetworkEmulation({ offline: true });
+  // Fail connections in this disposable partition only. No system proxy
+  // changes, TLS exceptions or remote hosts are involved in the outage.
+  const offline = createServer(socket => socket.destroy());
+  await new Promise(resolve => offline.listen(0, '127.0.0.1', resolve));
   try {
+    await site.session.setProxy({ mode: 'fixed_servers', proxyRules: '127.0.0.1:' + offline.address().port });
+    await site.session.closeAllConnections();
     await cmd('refresh');
     await check('offline recovery screen', () => ui('!document.querySelector("#error").hidden'));
     if (process.env.VT_SMOKE_ARTIFACTS === '1') {
       fs.writeFileSync('dist/offline.png', (await win.webContents.capturePage()).toPNG());
     }
   } finally {
-    site.session.disableNetworkEmulation();
+    await site.session.setProxy({ mode: 'system' });
+    offline.close();
   }
   await ui('document.querySelector("#error [data-action=reload]").click()');
   await check('retry restored the same report', () => view.getVisible() && site.getURL().includes(emptyFile) && inspect('report'));

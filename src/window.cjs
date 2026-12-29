@@ -6,6 +6,7 @@ const {
 const path = require('node:path');
 const { writeFile } = require('node:fs/promises');
 const { preferences, guardSite, restrictSession } = require('./security.cjs');
+const { configureRun } = require('./win-r.cjs');
 const { pages, isSite, isReport, browserLink, shortcut } = require('./policy.cjs');
 
 const local = 'desktop://app/index.html';
@@ -144,6 +145,8 @@ async function createWindow(profile) {
       entry('Масштаб ' + Math.round(site.getZoomFactor() * 100) + ' % · Сбросить', 'reset', 'Ctrl+0'),
       entry('Уменьшить', 'smaller', 'Ctrl+-'),
       entry('Обновить без кеша', 'refresh', 'Ctrl+Shift+R'), { type: 'separator' },
+      { label: 'Запуск через Win+R…', enabled: app.isPackaged && process.platform === 'win32',
+        click: () => void configureRun(win, dialog) },
       entry('О приложении и данных', 'about')
     ]).popup({ window: win });
   }
